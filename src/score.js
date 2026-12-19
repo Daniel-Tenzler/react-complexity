@@ -1,4 +1,11 @@
-import { METRIC_KEYS } from "./schema.js";
+import { METRICS, METRIC_KEYS } from "./schema.js";
+
+const groups = {
+  logic: ["cognitive", "cyclomatic", "maxCyclomatic", "maxNesting"],
+  rendering: ["jsxDepth", "jsxElements", "jsxExpressions", "jsxControlDepth", "conditionals", "inlineHandlers", "spreads"],
+  size: ["maxFunctionLength", "maxEffectiveLength", "sloc", "jsxSloc", "logicSloc", "loc", "imports", "functions", "components"],
+  react: ["hooks", "effects", "stateHooks", "memoHooks", "customHooks", "effectDeps", "memoDeps", "effectsWithoutDeps", "nestedComponents", "maxProps"],
+};
 
 export function scoreMetrics(metrics, weights, baselines) {
   const breakdown = {};
@@ -7,15 +14,23 @@ export function scoreMetrics(metrics, weights, baselines) {
     const weight = Number(weights?.[key] ?? 0);
     const baseline = Number(baselines?.[key] ?? 0);
     const raw = Number(metrics?.[key] ?? 0);
-    const excess = Math.max(0, raw - baseline);
-    const points = excess * weight;
-    breakdown[key] = { raw, baseline, excess, weight, points };
+    let effective = raw;
+    if (key === "sloc") effective -= (metrics.jsxSloc ?? 0) * 0.75;
+    if (key === "maxFunctionLength") effective = metrics.maxEffectiveLength ?? raw;
+    const excess = Math.max(0, effective - baseline);
+    const limit = METRICS[key].softLimit ?? Infinity;
+    const discounted = Math.min(excess, Math.max(0, effective - limit));
+    const units = excess - discounted * 0.6;
+    const points = units * weight;
+    breakdown[key] = { raw, baseline, effective, excess, units, weight, points };
     score += points;
   }
   const sloc = Number(metrics?.sloc ?? 0);
   const density = sloc > 0 ? (score / sloc) * 100 : 0;
   return {
     score: round(score),
+    dimensions: Object.fromEntries(Object.entries(groups).map(([name, keys]) =>
+      [name, round(keys.reduce((sum, key) => sum + breakdown[key].points, 0))])),
     density: round(density),
     breakdown,
     drivers: topDrivers(breakdown, 3),

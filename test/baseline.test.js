@@ -114,7 +114,7 @@ test("scoring, analyzer, and scan-scope changes require a new baseline", () => {
   }
   for (const property of ["version", "analysisVersion", "parserVersion", "typesVersion"]) {
     const after = structuredClone(before);
-    after.tool[property] = property === "analysisVersion" ? 2 : "99.0.0";
+    after.tool[property] = property === "analysisVersion" ? after.tool[property] + 1 : "99.0.0";
     assert.throws(() => compareBaseline(before, after), /analyzer version differs/);
   }
 });

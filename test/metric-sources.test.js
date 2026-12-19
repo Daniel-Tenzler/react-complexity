@@ -8,7 +8,7 @@ import { exploreReport } from "../src/interactive.js";
 import { METRIC_KEYS } from "../src/schema.js";
 
 const config = { ...defaults(), cwd: process.cwd(), color: false };
-const maximums = new Set(["maxCyclomatic", "jsxDepth", "maxNesting", "maxFunctionLength", "maxProps"]);
+const maximums = new Set(["maxCyclomatic", "jsxDepth", "jsxControlDepth", "maxNesting", "maxFunctionLength", "maxEffectiveLength", "maxProps"]);
 const fixture = `import React, { useEffect as effect, useState, useMemo } from "react";
 import type { Ignored } from "react";
 import "./styles.css";

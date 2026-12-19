@@ -11,7 +11,7 @@ const parserVersion = require("@babel/parser/package.json").version;
 const typesVersion = require("@babel/types/package.json").version;
 export const BASELINE_VERSION = 1;
 // Bump when measurement/scoring semantics change, even without a package release.
-const ANALYSIS_VERSION = 1;
+const ANALYSIS_VERSION = 2;
 const SETTINGS = [
   "by", "weights", "baselines", "countLogical", "countNullish", "hookPattern",
   "reactPackages", "babelPlugins", "extensions", "includeTests", "includeStories",

@@ -52,18 +52,77 @@ export function measure(program, options, skipNodes) {
     functionStack: [],
     scopes: [new Map()],
     jsxDepth: 0,
+    renderDepth: 0,
+    markup: new Set(),
+    functions: [],
     skipNodes: skipNodes || null,
     nestedDecisions: 0,
     functionNames: new WeakMap(),
   };
   declareStatements(options.program?.body || (program.type === "Program" ? program.body : []), state);
   walk(program, 0, state);
+  if (options.columns) measureLines(program, state);
   return metrics;
 }
 
+// A JSX child can switch back to JavaScript, then back to JSX inside a callback.
+// The innermost span containing the first source token determines the line kind.
+function classifySpan(node, markup, state) {
+  const { start, end } = node.loc;
+  for (let line = start.line; line <= end.line; line++) {
+    const column = state.options.columns[line];
+    if (column == null || (line === start.line && column < start.column) ||
+        (line === end.line && column >= end.column)) continue;
+    if (markup) state.markup.add(line);
+    else state.markup.delete(line);
+  }
+}
+
+function measureLines(root, state) {
+  const excluded = new Set();
+  for (const node of state.skipNodes || []) {
+    for (let i = node.loc.start.line; i <= node.loc.end.line; i++) excluded.add(i);
+  }
+  const start = root.loc.start.line;
+  const prefix = [0];
+  let jsx = 0;
+  let logic = 0;
+  for (let line = start; line <= root.loc.end.line; line++) {
+    if (!excluded.has(line) && state.options.columns[line] != null &&
+        logic + jsx < (state.options.remainingSloc ?? Infinity)) {
+      if (state.markup.has(line)) jsx++;
+      else logic++;
+    }
+    prefix.push(logic + jsx * 0.25);
+  }
+  if (jsx) addMetric(state, "jsxSloc", jsx, root);
+  if (logic) addMetric(state, "logicSloc", logic, root);
+  for (const fn of state.functions) {
+    const length = prefix[fn.loc.end.line - start + 1] - prefix[fn.loc.start.line - start];
+    maxMetric(state, "maxEffectiveLength", length, fn);
+  }
+}
+
 function walk(node, nesting, state) {
-  if (!node || typeof node.type !== "string") return;
-  if (state.skipNodes?.has(node)) return;
+  if (!node || state.skipNodes?.has(node)) return;
+  if (state.options.columns && node.loc) {
+    if (node.type === "JSXElement" || node.type === "JSXFragment") classifySpan(node, true, state);
+    if (node.type === "JSXExpressionContainer" || node.type === "JSXSpreadAttribute" || node.type === "JSXSpreadChild") {
+      classifySpan(node, false, state);
+    }
+  }
+  const map = (node.type === "CallExpression" || node.type === "OptionalCallExpression") &&
+    ["map", "flatMap"].includes(node.callee.property?.name);
+  if (!map && node.type !== "ConditionalExpression" && node.type !== "LogicalExpression") {
+    return walkNode(node, nesting, state);
+  }
+  state.renderDepth++;
+  walkNode(node, nesting, state);
+  state.renderDepth--;
+}
+
+function walkNode(node, nesting, state) {
+  if (typeof node.type !== "string") return;
   if (node.declare) return;
   if (node.type.startsWith("TS")) {
     if (TS_WRAPPERS.has(node.type)) {
@@ -263,6 +322,7 @@ function walkFunction(node, nesting, state) {
   }
   addMetric(state, "functions", 1, node);
   if (node.loc) {
+    state.functions.push(node);
     const length = node.loc.end.line - node.loc.start.line + 1;
     maxMetric(state, "maxFunctionLength", length, node);
   }
@@ -309,6 +369,7 @@ function walkFunction(node, nesting, state) {
 }
 
 function walkJsxElement(node, nesting, state) {
+  maxMetric(state, "jsxControlDepth", state.renderDepth, node.openingElement);
   addMetric(state, "jsxElements", 1, node.openingElement);
   const depth = state.jsxDepth + 1;
   state.jsxDepth = depth;
@@ -330,6 +391,7 @@ function walkJsxElement(node, nesting, state) {
 }
 
 function walkJsxFragment(node, nesting, state) {
+  maxMetric(state, "jsxControlDepth", state.renderDepth, node.openingFragment);
   const depth = state.jsxDepth + 1;
   state.jsxDepth = depth;
   maxMetric(state, "jsxDepth", depth, node.openingFragment);

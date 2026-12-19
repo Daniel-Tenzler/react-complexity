@@ -21,13 +21,14 @@ export const METRICS = {
     description: "Highest function McCabe (1 + decision points inside that function)",
   },
   jsxDepth: {
-    weight: 1.5,
-    baseline: 1,
+    weight: 0.75,
+    baseline: 3,
     label: "JSX",
     column: true,
     description: "Deepest JSX element/fragment nesting",
   },
   jsxElements: {
+    softLimit: 50,
     weight: 0.04,
     baseline: 0,
     label: "Els",
@@ -105,6 +106,7 @@ export const METRICS = {
     description: "Conditional renders in JSX (ternary or &&/|| that produce elements)",
   },
   inlineHandlers: {
+    softLimit: 10,
     weight: 0.8,
     baseline: 0,
     label: "Inline",
@@ -133,6 +135,7 @@ export const METRICS = {
     description: "Deepest control-flow or nested-function level",
   },
   maxFunctionLength: {
+    softLimit: 100,
     weight: 0.05,
     baseline: 20,
     label: "FnLen",
@@ -147,6 +150,7 @@ export const METRICS = {
     description: "Most explicitly destructured props on a component (excludes rest; opaque props parameters are unknown and counted as 0)",
   },
   sloc: {
+    softLimit: 100,
     weight: 0.015,
     baseline: 0,
     label: "SLOC",
@@ -161,6 +165,7 @@ export const METRICS = {
     description: "Physical lines",
   },
   imports: {
+    softLimit: 15,
     weight: 0.2,
     baseline: 3,
     label: "Imp",
@@ -180,6 +185,22 @@ export const METRICS = {
     label: "Fns",
     column: false,
     description: "Function and method count",
+  },
+  jsxSloc: {
+    weight: 0, baseline: 0, label: "Markup", column: false,
+    description: "Source lines primarily containing JSX markup",
+  },
+  logicSloc: {
+    weight: 0, baseline: 0, label: "Logic", column: false,
+    description: "Source lines outside declarative JSX",
+  },
+  maxEffectiveLength: {
+    weight: 0, baseline: 0, label: "EffLen", column: false,
+    description: "Longest function by source lines with markup at quarter weight",
+  },
+  jsxControlDepth: {
+    weight: 0.75, baseline: 1, label: "Render", column: false,
+    description: "Deepest nested JSX-producing conditions and map calls",
   },
 };
 

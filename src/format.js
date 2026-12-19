@@ -47,15 +47,19 @@ export function formatExplanation(result, config) {
     `  score ${paint(formatNumber(result.score), color, scoreColor(result.score, config))}   density ${formatNumber(result.density)} / 100 lines   ${result.metrics.sloc} sloc   ${result.metrics.loc} loc`,
   );
   if (result.components?.length) lines.push(`  components: ${result.components.join(", ")}`);
+  if (result.dimensions) {
+    lines.push("  " + Object.entries(result.dimensions).map(([name, points]) => `${name} ${formatPrecise(points)}`).join("   "));
+    lines.push(`  ${result.metrics.logicSloc} non-markup lines   ${result.metrics.jsxSloc} JSX lines   ${result.metrics.maxEffectiveLength} effective longest function`);
+  }
   lines.push("");
-  lines.push("  points    metric                raw   base   weight");
+  lines.push("  points    metric                raw   base    units   weight");
   const rows = Object.entries(result.breakdown)
     .filter(([, item]) => config.verbose || item.points > 0 || item.raw > 0)
     .sort((a, b) => b[1].points - a[1].points || a[0].localeCompare(b[0]));
   for (const [key, item] of rows) {
     if (!config.verbose && item.points === 0 && item.weight === 0) continue;
     lines.push(
-      `  ${formatPrecise(item.points).padStart(7)}   ${key.padEnd(20)} ${String(item.raw).padStart(4)} ${String(item.baseline).padStart(6)}   ${formatPrecise(item.weight).padStart(6)}   ${METRICS[key].description}`,
+      `  ${formatPrecise(item.points).padStart(7)}   ${key.padEnd(20)} ${String(item.raw).padStart(4)} ${String(item.baseline).padStart(6)} ${formatPrecise(item.units ?? item.excess).padStart(8)}   ${formatPrecise(item.weight).padStart(6)}   ${METRICS[key].description}`,
     );
   }
   const sources = metricSourceEntries(result, config);

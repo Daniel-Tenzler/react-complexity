@@ -21,7 +21,7 @@ export function analyzeSource(code, filename = "input.jsx", options = {}) {
   const findings = [];
   const sources = {};
   try {
-    metrics = measure(parsed.ast.program, analysisOptions(options, parsed.ast.program, findings, sources));
+    metrics = measure(parsed.ast.program, analysisOptions(options, parsed.ast, findings, sources, code));
   } catch (error) {
     const message = error instanceof RangeError ? "File is too deeply nested to analyze" : error.message;
     return resultFrom(filename, emptyMetrics(), options, {
@@ -67,7 +67,7 @@ export function analyzeComponents(code, filename = "input.jsx", options = {}) {
     const findings = [];
     const sources = {};
     try {
-      metrics = measure(unit.node, analysisOptions(options, parsed.ast.program, findings, sources));
+      metrics = measure(unit.node, analysisOptions(options, parsed.ast, findings, sources, code));
     } catch (error) {
       return {
         ...fileResult,
@@ -107,31 +107,34 @@ export function analyzeComponents(code, filename = "input.jsx", options = {}) {
       kind: "component",
     };
   });
-  const moduleRow = moduleRemainder(parsed.ast.program, units, fileResult, componentResults, code, options);
+  const moduleRow = moduleRemainder(parsed.ast, units, fileResult, componentResults, code, options);
   if (moduleRow) componentResults.push(moduleRow);
   return componentResults;
 }
 
-function moduleRemainder(program, units, fileResult, componentResults, code, options) {
+function moduleRemainder(ast, units, fileResult, componentResults, code, options) {
   let metrics;
   const findings = [];
   const sources = {};
+  const coveredSloc = componentResults.reduce((sum, item) => sum + item.metrics.sloc, 0);
+  const coveredLoc = componentResults.reduce((sum, item) => sum + item.metrics.loc, 0);
+  const remainingSloc = Math.max(0, fileResult.metrics.sloc - coveredSloc);
   try {
-    metrics = measure(program, analysisOptions(options, program, findings, sources), new Set(units.map((unit) => unit.node)));
+    const settings = analysisOptions(options, ast, findings, sources, code);
+    // Components on the same line each consume a line in the existing module budget.
+    metrics = measure(ast.program, { ...settings, remainingSloc }, new Set(units.map((unit) => unit.node)));
   } catch {
     return null;
   }
   if (metrics.cognitive === 0 && metrics.cyclomatic === 0 && metrics.hooks === 0 && metrics.jsxElements === 0) return null;
-  const coveredSloc = componentResults.reduce((sum, item) => sum + (item.metrics?.sloc || 0), 0);
-  const coveredLoc = componentResults.reduce((sum, item) => sum + (item.metrics?.loc || 0), 0);
-  metrics.sloc = Math.max(0, fileResult.metrics.sloc - coveredSloc);
-  metrics.loc = Math.max(0, fileResult.metrics.loc - coveredLoc);
   metrics.components = 0;
   const coveredLines = new Set();
   for (const unit of units) {
     for (let line = unit.node.loc.start.line; line <= unit.node.loc.end.line; line++) coveredLines.add(line);
   }
   const lastLine = lineCount(code);
+  metrics.loc = Math.max(0, fileResult.metrics.loc - coveredLoc);
+  metrics.sloc = remainingSloc;
   const ranges = [];
   const lines = code.split(/\r?\n/);
   for (let line = 1; line <= lastLine; line++) {
@@ -140,7 +143,7 @@ function moduleRemainder(program, units, fileResult, componentResults, code, opt
     while (line < lastLine && !coveredLines.has(line + 1)) line++;
     ranges.push({ start: { line: start, column: 1 }, end: { line, column: lines[line - 1].length + 1 } });
   }
-  for (const metric of ["loc", "sloc"]) {
+  for (const metric of ["loc", "sloc", "jsxSloc", "logicSloc"]) {
     if (metrics[metric] <= 0 || !ranges.length) continue;
     sources[metric] = [{ metric, value: metrics[metric], location: ranges[0], ranges }];
   }
@@ -175,12 +178,20 @@ function resultFrom(filename, metrics, options, extra) {
   };
 }
 
-function analysisOptions(options, program, findings, sources) {
+const lineCache = new WeakMap();
+
+function analysisOptions(options, ast, findings, sources, code) {
+  if (!lineCache.has(ast)) {
+    const columns = [];
+    countSloc(code, ast.comments, 1, lineCount(code), columns);
+    lineCache.set(ast, columns);
+  }
   return {
+    columns: lineCache.get(ast),
     countLogical: options.countLogical !== false,
     countNullish: options.countNullish !== false,
     hookPattern: options.hookPattern || "^use[A-Z]",
-    program,
+    program: ast.program,
     reactPackages: options.reactPackages,
     noteThresholds: options.noteThresholds,
     onFinding: (item) => findings.push(item),
@@ -344,7 +355,7 @@ function isReact(ast, metrics, options) {
   return false;
 }
 
-export function countSloc(source, comments, startLine, endLine) {
+export function countSloc(source, comments, startLine, endLine, columns) {
   const lines = source.split(/\r?\n/);
   const from = Math.max(1, startLine);
   const to = Math.min(lines.length, endLine);
@@ -366,6 +377,7 @@ export function countSloc(source, comments, startLine, endLine) {
     const text = masks.has(line) ? masks.get(line).join("") : (lines[line - 1] ?? "");
     const trimmed = text.trim();
     if (trimmed === "" || trimmed === "{}") continue;
+    if (columns) columns[line] = text.search(/\S/);
     sloc += 1;
   }
   return { loc: Math.max(0, to - from + 1), sloc };
