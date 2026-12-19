@@ -1,6 +1,4 @@
-import { createRequire } from "node:module";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   ALWAYS_IGNORE,
@@ -20,12 +18,7 @@ import {
   suggestMetric,
 } from "./schema.js";
 
-const require = createRequire(import.meta.url);
-
 export const CONFIG_FILES = [
-  "react-complexity.config.mjs",
-  "react-complexity.config.js",
-  "react-complexity.config.cjs",
   "react-complexity.config.json",
   ".react-complexity.json",
 ];
@@ -185,38 +178,24 @@ export function ignorePatterns(config) {
   return patterns;
 }
 
+export function assertJsonConfigPath(filePath) {
+  if (path.extname(filePath).toLowerCase() !== ".json") {
+    throw new Error(`Only JSON configuration files (.json) are supported: ${filePath}`);
+  }
+}
+
 export async function loadConfigFile(filePath) {
+  assertJsonConfigPath(filePath);
   if (!existsSync(filePath)) throw new Error(`Config not found: ${filePath}`);
-  const ext = path.extname(filePath);
-  if (ext === ".json" || filePath.endsWith(".json")) {
-    return parseJsonConfig(readFileSync(filePath, "utf8"), filePath);
-  }
-  if (ext === ".cjs") {
-    const loaded = require(filePath);
-    return loaded.default ?? loaded;
-  }
-  try {
-    const loaded = await import(pathToFileURL(filePath).href);
-    return loaded.default ?? loaded;
-  } catch (error) {
-    if (ext === ".js") {
-      try {
-        const loaded = require(filePath);
-        return loaded.default ?? loaded;
-      } catch {
-        throw error;
-      }
-    }
-    throw error;
-  }
+  return parseJsonConfig(readFileSync(filePath, "utf8"), filePath);
 }
 
 export function findConfigFile(cwd, paths = []) {
   const dirs = [];
   for (const entry of paths) {
     const abs = path.resolve(cwd, entry);
-    if (!existsSync(abs)) continue;
-    const stat = statSync(abs);
+    const stat = lstatSync(abs, { throwIfNoEntry: false });
+    if (!stat || stat.isSymbolicLink()) continue;
     dirs.push(...ancestorsUntilGit(stat.isDirectory() ? abs : path.dirname(abs)));
   }
   dirs.push(...ancestorsUntilGit(cwd));
@@ -226,10 +205,10 @@ export function findConfigFile(cwd, paths = []) {
     seen.add(dir);
     for (const name of CONFIG_FILES) {
       const candidate = path.join(dir, name);
-      if (existsSync(candidate)) return candidate;
+      if (lstatSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
     }
     const pkgPath = path.join(dir, "package.json");
-    if (!existsSync(pkgPath)) continue;
+    if (!lstatSync(pkgPath, { throwIfNoEntry: false })?.isFile()) continue;
     try {
       const pkg = JSON.parse(stripJsonComments(readFileSync(pkgPath, "utf8")));
       if (pkg.reactComplexity && typeof pkg.reactComplexity === "object") return pkgPath;
@@ -296,48 +275,6 @@ function assertKnownConfig(config) {
   for (const key of Object.keys(config)) {
     if (!KNOWN_CONFIG_KEYS.has(key)) throw new Error(`Unknown config key "${key}". Run --help for options.`);
   }
-}
-
-export function renderConfigTemplate() {
-  const weightLines = METRIC_KEYS.map((key) => {
-    const meta = METRICS[key];
-    return `    // ${meta.description}\n    ${key}: ${meta.weight},`;
-  }).join("\n");
-  const baselineLines = METRIC_KEYS.filter((key) => METRICS[key].baseline !== 0)
-    .map((key) => `    ${key}: ${METRICS[key].baseline},`)
-    .join("\n");
-  return `// react-complexity configuration.
-// score = sum of max(0, metric - baseline) * weight
-// density = score / sloc * 100
-// CLI flags override this file. Unknown metric names are errors.
-// Set replaceWeights: true to start from zero instead of merging defaults.
-
-export default {
-  extensions: ${JSON.stringify(DEFAULT_EXTENSIONS)},
-  ignore: [],
-  includeTests: false,
-  includeStories: false,
-  useGitignore: true,
-  allFiles: false,
-  sort: "score",
-  top: 25,
-  format: "table",
-  by: "file",
-  minScore: 0,
-  failOn: {},
-  thresholds: { "medium": 40, "high": 80 },
-  countLogical: true,
-  countNullish: true,
-  hookPattern: "^use[A-Z]",
-  replaceWeights: false,
-  weights: {
-${weightLines}
-  },
-  baselines: {
-${baselineLines}
-  },
-};
-`;
 }
 
 function parseJsonConfig(text, filePath) {

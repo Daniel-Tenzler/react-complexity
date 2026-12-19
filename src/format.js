@@ -369,7 +369,7 @@ Examples:
   react-complexity src --compare-baseline complexity-baseline.json --baseline-tolerance 2
 
 Options:
-  -c, --config <file>       Config file (mjs, js, cjs, json)
+  -c, --config <file>       JSON config file (.json)
   -t, --top <n>             Rows to show (default 25, 0 = all)
   -s, --sort <metric>       score, density, file, or any metric
   -r, --reverse             Low to high
@@ -395,7 +395,7 @@ Options:
       --compare-baseline <file> Report changes; exit 1 for score regressions
       --baseline-tolerance <n> Allowed increase per entry (default 0)
       --force              Allow replacing an existing baseline/config file
-      --init [file]         Write a config template (default react-complexity.config.mjs)
+      --init [file]         Write a JSON config (default react-complexity.config.json)
       --show-config         Print the resolved config and exit
       --strict              Exit 1 on parse errors
       --compact             Minified JSON
@@ -409,7 +409,7 @@ ${metricLines.join("\n")}
 
 Config:
   Searches the scan target, then the current directory, for
-  react-complexity.config.mjs/.js/.cjs/.json, .react-complexity.json,
+  react-complexity.config.json, .react-complexity.json,
   or package.json "reactComplexity".
   Partial weights merge into the defaults. --replace-weights disables that.
   node_modules and .git are never descended into.

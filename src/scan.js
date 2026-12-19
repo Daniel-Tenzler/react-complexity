@@ -1,4 +1,4 @@
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import ignore from "ignore";
@@ -17,9 +17,13 @@ export async function collectFiles(paths, config) {
     const abs = path.resolve(config.cwd, root);
     let info;
     try {
-      info = await stat(abs);
+      info = await lstat(abs);
     } catch {
       throw new Error(`Path not found: ${root}`);
+    }
+    if (info.isSymbolicLink()) {
+      skipped.push({ file: abs, reason: "Symbolic link" });
+      continue;
     }
     if (info.isFile()) {
       if (roots.length > 1 && (await explicitFileIgnored(abs, config, base))) continue;
@@ -44,26 +48,7 @@ async function walk(dir, root, config, base, layers, files, skipped, seen) {
   }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isSymbolicLink()) {
-      let target;
-      try {
-        target = await stat(full);
-      } catch (error) {
-        skipped.push({ file: full, reason: error.message });
-        continue;
-      }
-      if (!(await markSeen(full, seen))) continue;
-      if (target.isDirectory()) {
-        if (shouldSkipDir(entry.name, config)) continue;
-        if (pathIgnored(full, root, true, base, layers)) continue;
-        const nextLayers = layers.slice();
-        await addGitignore(full, nextLayers);
-        await walk(full, root, config, base, nextLayers, files, skipped, seen);
-      } else if (target.isFile()) {
-        considerFile(full, root, config, base, layers, files);
-      }
-      continue;
-    }
+    if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
       if (shouldSkipDir(entry.name, config)) continue;
       if (pathIgnored(full, root, true, base, layers)) continue;
@@ -123,7 +108,9 @@ async function loadParentGitignores(startDir) {
 async function addGitignore(dir, layers) {
   if (layers.some((layer) => layer.dir === dir)) return;
   try {
-    const text = await readFile(path.join(dir, ".gitignore"), "utf8");
+    const file = path.join(dir, ".gitignore");
+    if (!(await lstat(file)).isFile()) return;
+    const text = await readFile(file, "utf8");
     layers.push({ dir, matcher: ignore({ ignorecase: false }).add(text) });
   } catch {
     // no gitignore here
@@ -152,7 +139,8 @@ export async function analyzePaths(paths, config, onProgress) {
     if (onProgress) onProgress(index, files.length, file);
     let code;
     try {
-      const info = await stat(file);
+      const info = await lstat(file);
+      if (!info.isFile()) throw new Error("Not a regular file");
       if (info.size > config.maxFileBytes) {
         errors.push({
           file,

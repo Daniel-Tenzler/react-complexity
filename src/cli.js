@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveConfig, renderConfigJson, renderConfigTemplate, parseAssignments } from "./config.js";
+import { assertJsonConfigPath, resolveConfig, renderConfigJson, parseAssignments } from "./config.js";
 import { analyzePaths, failures, rankResults } from "./scan.js";
 import { formatExplanation, formatReport, helpText, relativeName } from "./format.js";
 import { baselineReport } from "./baseline.js";
@@ -42,13 +42,17 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     return 0;
   }
   if (parsed.init) {
-    const target = path.resolve(cwd, parsed.initPath || parsed.positionals[0] || "react-complexity.config.mjs");
-    if (existsSync(target) && !parsed.force) {
-      stderr.write(`Refusing to overwrite ${target}. Pass --force to replace it.\n`);
+    const target = path.resolve(cwd, parsed.initPath || parsed.positionals[0] || "react-complexity.config.json");
+    try {
+      assertJsonConfigPath(target);
+      writeFileSync(target, renderConfigJson(), { flag: parsed.force ? "w" : "wx" });
+    } catch (error) {
+      const message = error.code === "EEXIST" && !parsed.force
+        ? `Refusing to overwrite ${target}. Pass --force to replace it.`
+        : error.message;
+      stderr.write(`${message}\n`);
       return 1;
     }
-    const body = target.endsWith(".json") ? renderConfigJson() : renderConfigTemplate();
-    writeFileSync(target, body);
     stdout.write(`Wrote ${target}\n`);
     return 0;
   }
@@ -199,7 +203,7 @@ function displayRootFor(paths, cwd) {
   if (inside) return cwd;
   if (abs.length === 1) {
     try {
-      return statSync(abs[0]).isDirectory() ? abs[0] : path.dirname(abs[0]);
+      return lstatSync(abs[0]).isDirectory() ? abs[0] : path.dirname(abs[0]);
     } catch {
       return cwd;
     }
@@ -209,7 +213,7 @@ function displayRootFor(paths, cwd) {
 
 function isFile(target) {
   try {
-    return statSync(target).isFile();
+    return lstatSync(target).isFile();
   } catch {
     return false;
   }
