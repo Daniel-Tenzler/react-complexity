@@ -1,6 +1,6 @@
 # react-complexity
 
-Analyze a React file or rank files and top-level components by complexity. The report shows which parts of your code contribute most to the score.
+Analyze a React file or rank files, top-level components and functions by complexity. The report shows which parts of your code contribute most to the score.
 
 ## Quick start
 
@@ -22,9 +22,16 @@ npm start -- path/to/project/src --top 10
 # Rank individual components and explain their scores
 npm start -- path/to/project/src --by component --explain
 
+# Rank the top 10 functions in this repository, including non-React files
+npm start -- . --all-files --by function --top 10
+
 # Export a JSON report
 node bin/react-complexity.js path/to/project/src --format json > report.json
 ```
+
+`--by function` ranks declarations, expressions, arrows, methods and nested callbacks. It includes all functions in matching React files by default. Use `--all-files` for plain JS/TS projects. A parent includes its nested functions; each nested function also gets its own score starting at zero nesting. Scores overlap, so don't sum them. Files without functions have no rows.
+
+Results show `file:line:name`. Nested names include their parent, and repeated names get `#2`, `#3`, etc. Baselines use names rather than line numbers, so reordering anonymous callbacks can change which ones are compared. Use `--sort cognitive` for control-flow complexity or `--explain` for score details. The JavaScript API exports `analyzeFunctions(code, filename, options)`.
 
 To explore results in the terminal, run:
 

@@ -21,6 +21,26 @@ function snapshot(entries, settings = config()) {
   return createBaseline({ results: entries, errors: [], skipped: [] }, settings, ["src"]);
 }
 
+test("function CLI ranks callbacks, filters non-React files and compares stable names after line shifts", async t => {
+  const root = await fixture(t);
+  const file = path.join(root, "src", "helpers.js");
+  const code = "function work(xs) { return xs.map(x => x ? 1 : 0).filter(x => x); }";
+  await writeFile(file, code);
+  const args = ["src", "--by", "function", "--format", "json"];
+  const filtered = await run(root, args);
+  assert.deepEqual(JSON.parse(filtered.stdout).results.map(row => row.name), ["App"]);
+  args.push("--all-files");
+  const saved = await run(root, [...args, "--save-baseline", "functions.json"]);
+  assert.equal(saved.code, 0, saved.stderr);
+  const rows = JSON.parse(saved.stdout).results;
+  assert.equal(rows.length, 4);
+  assert.equal(rows[0].name, "work");
+  assert.ok(rows.every(row => row.kind === "function" && row.location.start.line === 1));
+  await writeFile(file, "\n" + code);
+  const compared = await run(root, [...args, "--compare-baseline", "functions.json"]);
+  assert.equal(compared.code, 0, compared.stderr);
+});
+
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), "react-complexity-baseline-"));
   t.after(() => rm(root, { recursive: true, force: true }));

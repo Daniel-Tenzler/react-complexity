@@ -78,7 +78,7 @@ export function validateBaseline(baseline) {
     if (!entry || typeof entry.file !== "string" || !entry.file || entry.file.includes("\\") ||
         path.posix.isAbsolute(entry.file) || /^[a-z]:/i.test(entry.file) ||
         path.posix.normalize(entry.file) !== entry.file ||
-        !["file", "component", "module"].includes(entry.kind) ||
+        !["file", "component", "module", "function"].includes(entry.kind) ||
         !(entry.name === null || (typeof entry.name === "string" && entry.name.length > 0)) ||
         !Number.isFinite(entry.score)) {
       throw new Error("Invalid baseline entry: expected a relative POSIX path, kind, name, and finite score.");
@@ -115,7 +115,7 @@ export async function writeBaseline(filename, baseline, { force = false } = {}) 
   }
 }
 
-export function compareBaseline(baseline, current, tolerance = 0) {
+function assertComparable(baseline, current, tolerance) {
   validateBaseline(baseline);
   validateBaseline(current);
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error("baselineTolerance must be a non-negative finite number.");
@@ -127,6 +127,10 @@ export function compareBaseline(baseline, current, tolerance = 0) {
   if (changed.length) {
     throw new Error(`Baseline settings differ: ${changed.join(", ")}. Use the same scoring/scan settings or regenerate the baseline.`);
   }
+}
+
+export function compareBaseline(baseline, current, tolerance = 0) {
+  assertComparable(baseline, current, tolerance);
   const previous = new Map(baseline.entries.map((item) => [key(item), item]));
   const changes = [];
   const summary = { new: 0, worsened: 0, improved: 0, removed: 0, unchanged: 0, regressions: 0 };

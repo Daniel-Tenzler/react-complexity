@@ -7,10 +7,16 @@ import path from "node:path";
 export function splitEditorCommand(command) {
   if (typeof command !== "string" || !command.trim()) throw new Error("Editor command must not be empty.");
   if (existsSync(command)) return [command];
+  const tokens = tokenize(command.trim());
+  if (!tokens.length) throw new Error("Editor command must not be empty.");
+  return tokens;
+}
+
+function tokenize(command) {
   const tokens = [];
   let token = "";
   let quote = null;
-  for (const char of command.trim()) {
+  for (const char of command) {
     if (quote) {
       if (char === quote) quote = null;
       else token += char;
@@ -22,7 +28,6 @@ export function splitEditorCommand(command) {
   }
   if (quote) throw new Error("Unclosed quote in editor command.");
   if (token) tokens.push(token);
-  if (!tokens.length) throw new Error("Editor command must not be empty.");
   return tokens;
 }
 
@@ -93,10 +98,7 @@ export async function openInEditor(file, location, options = {}) {
       });
       child.once("error", (error) => reject(new Error(`Could not launch editor: ${error.message}. Set --editor, VISUAL, or EDITOR.`)));
       if (launch.terminal) {
-        child.once("exit", (code, signal) => {
-          if (code === 0) resolve();
-          else reject(new Error(`Editor exited ${signal ? `with signal ${signal}` : `with code ${code}`}.`));
-        });
+        waitForExit(child, resolve, reject);
       } else child.once("spawn", () => {
         child.unref();
         resolve();
@@ -106,4 +108,11 @@ export async function openInEditor(file, location, options = {}) {
     if (launch.terminal) process.off("SIGINT", interrupt);
   }
   return launch;
+}
+
+function waitForExit(child, resolve, reject) {
+  child.once("exit", (code, signal) => {
+    if (code === 0) resolve();
+    else reject(new Error(`Editor exited ${signal ? `with signal ${signal}` : `with code ${code}`}.`));
+  });
 }
