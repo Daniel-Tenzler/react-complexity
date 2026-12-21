@@ -16,7 +16,7 @@ export function moduleRemainder(ast, units, fileResult, componentResults, source
   } catch {
     return null;
   }
-  if (metrics.cognitive === 0 && metrics.cyclomatic === 0 && metrics.hooks === 0 && metrics.jsxElements === 0) return null;
+  if (metrics.cognitive === 0 && metrics.cyclomatic === 0 && metrics.hooks === 0 && metrics.jsxElements === 0 && metrics.importHops === 0) return null;
   metrics.components = 0;
   const coveredLines = new Set();
   for (const unit of units) {

@@ -207,9 +207,9 @@ test("explanations and JSON expose findings without changing scores", () => {
   const result = analyzeSource(`function App() { useEffect(() => {}); return <div/>; }`, file, options);
   const config = { ...options, cwd: process.cwd(), color: false };
   const explanation = formatExplanation(result, config);
-  assert.match(explanation, /App.tsx:1:18/);
+  assert.match(explanation, /1 useEffect has no dependency array > function App/);
   assert.match(explanation, /review signals, not confirmed defects/);
-  assert.match(explanation, /> function App/);
+  assert.doesNotMatch(explanation, /App\.tsx:\d+:\d+/);
   const json = JSON.parse(formatReport({
     shown: [result], total: 1, filesScanned: 1, errors: [],
   }, { ...config, format: "json" }));

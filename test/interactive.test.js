@@ -30,7 +30,7 @@ test("explorer selects ranked entries and shows numbered source-linked findings"
   const result = await explore([entry()], ["1", "b", "q"]);
   assert.match(result.stdout, /React complexity explorer/);
   assert.match(result.stdout, /points\s+metric/);
-  assert.match(result.stdout, /\[1\] App.jsx:1:25/);
+  assert.match(result.stdout, /\[1\] 1 useEffect has no dependency array > export function App/);
   assert.match(result.stdout, /may be intentional/);
   assert.equal(result.stderr, "");
 });

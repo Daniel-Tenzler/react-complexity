@@ -22,6 +22,11 @@ Score:
   nesting. A run of the same && or || operator adds 1, not 1 per operator.
   Nullish coalescing adds cyclomatic decisions but no cognitive points.
   effects are an extra penalty on top of hooks.
+  importHops counts ../ in relative import paths. Package imports and ./
+  add nothing; each parent directory adds 1.
+  The first top-level component in a file is free. Each further one is charged,
+  because several components in one file are harder to understand than the same
+  components in separate files.
 
   Explanations include source-linked findings and contextual suggestions.
   Findings are review signals, not confirmed defects or performance problems.

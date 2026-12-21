@@ -1,4 +1,5 @@
 import { calleeName, unwrapExpression, propertyName, functionName, isMethod } from "./ast.js";
+import { noteImportPath } from "./imports.js";
 import { addMetric, addCognitive, finding } from "./metrics.js";
 import { resolveBinding } from "./scope.js";
 
@@ -37,7 +38,11 @@ export function noteCall(node, nesting, state) {
     }
   }
   if (isRecursiveCall(node, state)) addCognitive(state, 1, node);
-  if (name === "require") addMetric(state, "imports", 1, node);
+  if (name === "require") {
+    addMetric(state, "imports", 1, node);
+    noteImportPath(state, node, node.arguments?.[0]);
+  }
+  if (node.callee?.type === "Import") noteImportPath(state, node, node.arguments?.[0]);
   void nesting;
 }
 

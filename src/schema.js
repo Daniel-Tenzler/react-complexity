@@ -51,7 +51,7 @@ export const DEFAULT_NOTE_THRESHOLDS = {
   nestedComponents: 1,
   inlineHandlers: 4,
   effectsWithoutDeps: 1,
-  components: 4,
+  components: 2,
   conditionals: 6,
   spreads: 5,
 };

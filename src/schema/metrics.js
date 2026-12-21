@@ -172,12 +172,19 @@ export const METRICS = {
     column: false,
     description: "Imported bindings",
   },
+  importHops: {
+    weight: 1,
+    baseline: 0,
+    label: "Hops",
+    column: false,
+    description: "Parent-directory segments in relative imports (each ../ adds 1; ./ and package imports add 0)",
+  },
   components: {
-    weight: 0.75,
+    weight: 4,
     baseline: 1,
     label: "Comp",
-    column: false,
-    description: "Components in the file (the first is free)",
+    column: true,
+    description: "Top-level components sharing a file (the first is free; each extra one is a structural cost)",
   },
   functions: {
     weight: 0,

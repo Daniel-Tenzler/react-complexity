@@ -38,15 +38,12 @@ function appendBreakdown(lines, result, config) {
 
 function appendSources(lines, result, config) {
   const sources = metricSourceEntries(result, config);
-  if (sources.length) {
-    lines.push("", "  metric sources (raw contributions; maxima identify the first highest location):");
-    const file = relativeName({ file: result.file }, config);
-    for (const [index, source] of sources.entries()) {
-      const { line, column } = source.location.start;
-      lines.push(`    ${config.numberFindings ? `[s${index + 1}] ` : ""}${file}:${line}:${column} — ${source.metric}: ${source.value}`);
-      if (source.evidence) lines.push(`      > ${source.evidence}`);
-      if (source.ranges) lines.push(`      scope: ${source.ranges.map((range) => `${file}:${range.start.line}:${range.start.column}–${range.end.line}:${range.end.column}`).join(", ")}`);
-    }
+  if (!sources.length) return;
+  lines.push("", "  metric sources (raw contributions; maxima identify the first highest location):");
+  for (const [index, source] of sources.entries()) {
+    const prefix = config.numberFindings ? `[s${index + 1}] ` : "";
+    lines.push(citedLine(source, prefix, `${source.metric}: ${source.value}`));
+    if (source.ranges) lines.push(`      scope: ${formatRanges(source.ranges)}`);
   }
 }
 
@@ -65,17 +62,23 @@ function appendNotes(lines, result) {
 }
 
 function appendFindings(lines, result, config) {
-  if (result.findings?.length) {
-    lines.push("");
-    lines.push("  findings (review signals, not confirmed defects):");
-    const file = relativeName({ file: result.file }, config);
-    for (const [index, finding] of result.findings.entries()) {
-      const { line, column } = finding.location.start;
-      lines.push(`    ${config.numberFindings ? `[${index + 1}] ` : ""}${file}:${line}:${column} — ${finding.message}`);
-      if (finding.evidence) lines.push(`      > ${finding.evidence}`);
-      lines.push(`      ${finding.suggestion}`);
-    }
+  if (!result.findings?.length) return;
+  lines.push("");
+  lines.push("  findings (review signals, not confirmed defects):");
+  for (const [index, finding] of result.findings.entries()) {
+    const prefix = config.numberFindings ? `[${index + 1}] ` : "";
+    lines.push(citedLine(finding, prefix, finding.message));
+    lines.push(`      ${finding.suggestion}`);
   }
+}
+
+function citedLine(item, prefix, label) {
+  const evidence = item.evidence ? ` > ${item.evidence}` : "";
+  return `    ${prefix}${item.location.start.line} ${label}${evidence}`;
+}
+
+function formatRanges(ranges) {
+  return ranges.map((range) => range.start.line === range.end.line ? String(range.start.line) : `${range.start.line}–${range.end.line}`).join(", ");
 }
 
 export function metricSourceEntries(result, config) {

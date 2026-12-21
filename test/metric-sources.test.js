@@ -11,7 +11,7 @@ const config = { ...defaults(), cwd: process.cwd(), color: false };
 const maximums = new Set(["maxCyclomatic", "jsxDepth", "jsxControlDepth", "maxNesting", "maxFunctionLength", "maxEffectiveLength", "maxProps"]);
 const fixture = `import React, { useEffect as effect, useState, useMemo } from "react";
 import type { Ignored } from "react";
-import "./styles.css";
+import "../../styles.css";
 const dependency = require("./dependency");
 export function Dashboard({ a, b, c, d }) {
   const [open, setOpen] = useState(false);
@@ -142,10 +142,11 @@ test("reports include sources below finding thresholds and JSON retains all metr
   assertSources(result, code);
   assert.equal(result.findings.length, 0);
   const text = formatExplanation(result, config);
-  assert.match(text, /App.jsx:2:3 — effects: 1/);
-  assert.match(text, /App.jsx:3:15 — spreads: 1/);
-  assert.doesNotMatch(text, /— functions:/);
-  assert.match(formatExplanation(result, { ...config, verbose: true }), /— functions: 1/);
+  assert.match(text, /^ {4}2 effects: 1 > useEffect\(\(\) => \{\}, \[\]\);$/m);
+  assert.match(text, /^ {4}3 spreads: 1 > return <div \{\.\.\.props\}\/>;$/m);
+  assert.doesNotMatch(text, /App\.jsx:\d+/);
+  assert.doesNotMatch(text, /functions: /);
+  assert.match(formatExplanation(result, { ...config, verbose: true }), /^ {4}\d+ functions: 1 >/m);
   const report = { shown: [result], errors: [], total: 1, filesScanned: 1 };
   const json = JSON.parse(formatReport(report, { ...config, format: "json" }));
   assert.deepEqual(json.results[0].metricSources, result.metricSources);

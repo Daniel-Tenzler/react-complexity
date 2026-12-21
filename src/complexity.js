@@ -5,6 +5,7 @@ import { TS_WRAPPERS, FUNCTION_NODES } from "./complexity/ast.js";
 import { maxMetric, addCognitive, addCyclomatic, countsAsDecision, addMetric } from "./complexity/metrics.js";
 import { walkIf, walkSwitch, walkTry, walkLogical, walkLoop } from "./complexity/flow.js";
 import { noteCall } from "./complexity/calls.js";
+import { noteImportPath } from "./complexity/imports.js";
 import { walkJsxElement, walkJsxFragment } from "./complexity/jsx.js";
 import { walkFunction } from "./complexity/functions.js";
 import { VISITOR_KEYS } from "@babel/types";
@@ -74,10 +75,20 @@ function walkTypeScript(node, nesting, state) {
 
 function noteImports(node, state) {
   if (node.importKind === "type") return;
-  if (!node.specifiers?.length) return addMetric(state, "imports", 1, node);
-  for (const spec of node.specifiers) {
-    if (spec.importKind !== "type") addMetric(state, "imports", 1, spec);
+  const specifiers = node.specifiers || [];
+  if (!specifiers.length) addMetric(state, "imports", 1, node);
+  let runtime = !specifiers.length;
+  for (const spec of specifiers) {
+    if (spec.importKind === "type") continue;
+    runtime = true;
+    addMetric(state, "imports", 1, spec);
   }
+  if (runtime) noteImportPath(state, node, node.source);
+}
+
+function noteExportSource(node, state) {
+  if (node.exportKind === "type") return;
+  noteImportPath(state, node, node.source);
 }
 
 function walkAssignment(node, nesting, state) {
@@ -140,6 +151,16 @@ function walkNode(node, nesting, state) {
       return;
     case "ImportDeclaration":
       noteImports(node, state);
+      return;
+    case "ExportNamedDeclaration":
+    case "ExportAllDeclaration":
+      noteExportSource(node, state);
+      walkChildren(node, nesting, state);
+      return;
+    case "ImportExpression":
+      noteImportPath(state, node, node.source);
+      walk(node.source, nesting, state);
+      walk(node.options, nesting, state);
       return;
     case "JSXElement":
       walkJsxElement(node, nesting, state);

@@ -43,7 +43,7 @@ Enter a result number to inspect it, `o 2` to open the second finding in your ed
 
 ## Understand the score
 
-The score combines control flow, JSX nesting, hooks, effects, and code size. Each metric adds points when it exceeds its configured baseline. Its weight determines how many points it adds.
+The score combines control flow, JSX nesting, hooks, effects, code size, and extra components in the same file. Each metric adds points when it exceeds its configured baseline. Its weight determines how many points it adds. The first component in a file is free.
 
 Use `--sort density` to compare files by points per 100 source lines. Findings suggest code to review and don't add extra points.
 

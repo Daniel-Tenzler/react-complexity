@@ -3,8 +3,8 @@ import { METRICS, METRIC_KEYS } from "./schema.js";
 const groups = {
   logic: ["cognitive", "cyclomatic", "maxCyclomatic", "maxNesting"],
   rendering: ["jsxDepth", "jsxElements", "jsxExpressions", "jsxControlDepth", "conditionals", "inlineHandlers", "spreads"],
-  size: ["maxFunctionLength", "maxEffectiveLength", "sloc", "jsxSloc", "logicSloc", "loc", "imports", "functions", "components"],
-  react: ["hooks", "effects", "stateHooks", "memoHooks", "customHooks", "effectDeps", "memoDeps", "effectsWithoutDeps", "nestedComponents", "maxProps"],
+  size: ["maxFunctionLength", "maxEffectiveLength", "sloc", "jsxSloc", "logicSloc", "loc", "imports", "importHops", "functions"],
+  react: ["hooks", "effects", "stateHooks", "memoHooks", "customHooks", "effectDeps", "memoDeps", "effectsWithoutDeps", "nestedComponents", "maxProps", "components"],
 };
 
 export function scoreMetrics(metrics, weights, baselines) {

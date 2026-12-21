@@ -207,6 +207,36 @@ test("useImperativeHandle reads the dependency argument", () => {
   assert.equal(listed.metrics.effectsWithoutDeps, 0);
 });
 
+test("parent-relative imports cost more than local or package imports", () => {
+  const body = "export function App() { return <div/>; }";
+  const local = analyze(`import { A } from "./helper";\n${body}`);
+  const pkg = analyze(`import { A } from "react";\n${body}`);
+  const deep = analyze(`import { A } from "../../../../Component";\n${body}`);
+  const many = analyze(`import { A, B, C, type D } from "../../../pkg";\n${body}`);
+  assert.equal(local.metrics.imports, 1);
+  assert.equal(pkg.metrics.imports, 1);
+  assert.equal(deep.metrics.imports, 1);
+  assert.equal(local.metrics.importHops, 0);
+  assert.equal(pkg.metrics.importHops, 0);
+  assert.equal(deep.metrics.importHops, 4);
+  assert.equal(many.metrics.imports, 3);
+  assert.equal(many.metrics.importHops, 3);
+  assert.equal(many.metricSources.importHops.length, 1);
+  assert.equal(many.metricSources.importHops[0].value, 3);
+  assert.ok(deep.score > local.score);
+  assert.equal(local.score, pkg.score);
+  assert.equal(analyze(`import type { A } from "../../../../types";\n${body}`).metrics.importHops, 0);
+  assert.equal(analyze(`import { type A } from "../../types";\n${body}`).metrics.importHops, 0);
+  assert.equal(analyze(`export { A } from "../../a";\nexport * from "../b";\nexport type { T } from "../../../../t";\n${body}`).metrics.importHops, 3);
+  assert.equal(analyze(`export function App() { return import("../../lazy.js?raw#x"); }`).metrics.importHops, 2);
+  assert.equal(analyze(`const x = require("../../data");\nconst y = require(\`../\${name}\`);\nconst z = require("react");\n${body}`).metrics.importHops, 2);
+  assert.equal(analyze(`import x from "..\\\\..\\\\win";\n${body}`).metrics.importHops, 2);
+  assert.equal(analyze(`import x from "./foo/../../bar";\n${body}`).metrics.importHops, 2);
+  const wrapped = analyze(`import {\n  A\n} from "../../../a";\n${body}`);
+  assert.equal(wrapped.metricSources.importHops[0].location.start.line, 3);
+  assert.match(wrapped.metricSources.importHops[0].evidence, /from "\.\.\/\.\.\/\.\.\/a"/);
+});
+
 test("type imports and nested JSX helpers are not treated as component weight", () => {
   const typed = analyze("import type { A, B, C, D, E } from 'react';\nexport function Button() { return <i/>; }\n");
   assert.equal(typed.metrics.imports, 0);
@@ -216,9 +246,62 @@ test("type imports and nested JSX helpers are not treated as component weight", 
   assert.deepEqual(wrapped.components, ["Button"]);
 });
 
+test("each extra component is charged and named; a non-JSX helper is not", () => {
+  const pair = "export function Button() { return <button/>; }\nexport function Icon() { return <i/>; }";
+  const one = analyze("export function Button() { return <button/>; }");
+  const helper = analyze("function label(text) { return text; }\nexport function Button() { return <button>{label('Hi')}</button>; }");
+  const two = analyze(pair);
+  const three = analyze("export function Button() { return <button/>; }\nexport function Icon() { return <i/>; }\nexport function Badge() { return <b/>; }");
+  assert.equal(one.metrics.components, 1);
+  assert.equal(one.breakdown.components.points, 0);
+  assert.equal(one.findings.filter((item) => item.metric === "components").length, 0);
+  assert.equal(helper.metrics.components, 1);
+  assert.equal(helper.breakdown.components.points, 0);
+  assert.equal(two.metrics.components, 2);
+  assert.equal(two.breakdown.components.points, DEFAULT_WEIGHTS.components);
+  assert.equal(three.breakdown.components.points, DEFAULT_WEIGHTS.components * 2);
+  assert.match(two.notes.join("\n"), /2 components in one file: Button, Icon/);
+  assert.equal(two.findings.filter((item) => item.metric === "components").length, 2);
+  const icon = two.findings.find((item) => item.message.includes("Icon shares this file with Button"));
+  assert.equal(icon.location.start.line, 2);
+  assert.match(icon.evidence, /function Icon/);
+  assert.match(icon.suggestion, /own file/);
+  const quiet = analyzeSource(pair, "Fixture.jsx", { ...opts, noteThresholds: { components: 3 } });
+  assert.equal(quiet.breakdown.components.points, DEFAULT_WEIGHTS.components);
+  assert.equal(quiet.findings.filter((item) => item.metric === "components").length, 0);
+  assert.equal(quiet.notes.some((note) => note.includes("components in one file")), false);
+});
+
 test("comment-only lines are excluded from sloc", () => {
   const result = analyze("export function A() {\n  /* a */ /* b */\n  return <b/>;\n}\n");
   assert.equal(result.metrics.sloc, 3);
+});
+
+test("component mode keeps parent-relative imports on the module row", async () => {
+  const { analyzeComponents } = await import("../src/analyze.js");
+  const units = analyzeComponents(
+    `import { A } from "../../a";\nexport function App() { return <i/>; }\n`,
+    "App.jsx",
+    opts,
+  );
+  const app = units.find((item) => item.name === "App");
+  const module = units.find((item) => item.kind === "module");
+  assert.equal(app.metrics.importHops, 0);
+  assert.equal(module.metrics.importHops, 2);
+});
+
+test("component rows name sibling components without charging them", async () => {
+  const { analyzeComponents } = await import("../src/analyze.js");
+  const units = analyzeComponents(
+    "export function Button() { return <button/>; }\nexport function Icon() { return <i/>; }\n",
+    "Mix.jsx",
+    opts,
+  );
+  const button = units.find((item) => item.name === "Button");
+  assert.equal(button.metrics.components, 1);
+  assert.equal(button.breakdown.components.points, 0);
+  assert.match(button.notes.join("\n"), /shares this file with Icon/);
+  assert.equal(button.findings.filter((item) => item.metric === "components").length, 0);
 });
 
 test("component mode keeps module-level complexity", async () => {
