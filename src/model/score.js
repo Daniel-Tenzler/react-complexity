@@ -1,4 +1,4 @@
-import { METRICS, METRIC_KEYS } from "./schema.js";
+import { METRICS, METRIC_KEYS } from "./index.js";
 
 const groups = {
   logic: ["cognitive", "cyclomatic", "maxCyclomatic", "maxNesting"],

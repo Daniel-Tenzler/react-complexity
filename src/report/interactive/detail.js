@@ -1,5 +1,5 @@
-import { metricSourceEntries, relativeName } from "../format.js";
-import { openInEditor } from "../editor.js";
+import { metricSourceEntries, relativeName } from "../format/index.js";
+import { openInEditor } from "../editor/index.js";
 
 export const DETAIL_HELP = "o opens this entry · o N opens finding N · o sN opens metric source sN · b back to rankings · q quit";
 

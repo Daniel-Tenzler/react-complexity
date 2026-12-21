@@ -1,6 +1,6 @@
-import { METRICS } from "./schema/metrics.js";
-export { METRICS } from "./schema/metrics.js";
-export { DEFAULT_SKIP_DIRS, DEFAULT_EXTENSIONS, DEFAULT_REACT_PACKAGES, TEST_IGNORE, STORY_IGNORE, ALWAYS_IGNORE } from "./schema/files.js";
+import { METRICS } from "./metrics.js";
+export { METRICS } from "./metrics.js";
+export { DEFAULT_SKIP_DIRS, DEFAULT_EXTENSIONS, DEFAULT_REACT_PACKAGES, TEST_IGNORE, STORY_IGNORE, ALWAYS_IGNORE } from "./files.js";
 
 export const METRIC_KEYS = Object.keys(METRICS);
 

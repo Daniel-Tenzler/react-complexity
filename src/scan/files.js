@@ -1,35 +1,44 @@
 import ignore from "ignore";
-import { ignorePatterns } from "../config.js";
 import path from "node:path";
-import { lstat, readdir, readFile, realpath } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { lstat, readdir, realpath } from "node:fs/promises";
+import { ignorePatterns } from "../config/index.js";
+import { ignoredPath, loadParentGitignores, addGitignore } from "./ignore.js";
 
 const HARD_SKIP = new Set(["node_modules", ".git"]);
 
 export async function collectFiles(paths, config) {
+  const scan = createScan(config);
   const roots = paths.length ? paths : [config.cwd];
-  const base = ignore({ ignorecase: false }).add(ignorePatterns(config));
-  const files = [];
-  const skipped = [];
-  const seen = new Set();
-  for (const root of roots) {
-    const abs = path.resolve(config.cwd, root);
-    const info = await rootInfo(abs, root);
-    if (info.isSymbolicLink()) {
-      skipped.push({ file: abs, reason: "Symbolic link" });
-      continue;
-    }
-    if (info.isFile()) {
-      if (roots.length > 1 && (await explicitFileIgnored(abs, config, base))) continue;
-      files.push(abs);
-      continue;
-    }
-    if (!info.isDirectory()) continue;
-    if (!(await markSeen(abs, seen))) continue;
-    const layers = config.useGitignore ? await loadParentGitignores(abs) : [];
-    await walk(abs, abs, config, base, layers, files, skipped, seen);
+  for (const root of roots) await collectRoot(root, roots.length, scan);
+  return { files: [...new Set(scan.files)], skipped: scan.skipped };
+}
+
+function createScan(config) {
+  return {
+    config,
+    base: ignore({ ignorecase: false }).add(ignorePatterns(config)),
+    files: [],
+    skipped: [],
+    seen: new Set(),
+  };
+}
+
+async function collectRoot(root, rootCount, scan) {
+  const abs = path.resolve(scan.config.cwd, root);
+  const info = await rootInfo(abs, root);
+  if (info.isSymbolicLink()) {
+    scan.skipped.push({ file: abs, reason: "Symbolic link" });
+    return;
   }
-  return { files: unique(files), skipped };
+  if (info.isFile()) return collectExplicitFile(abs, rootCount, scan);
+  if (!info.isDirectory() || !(await markSeen(abs, scan.seen))) return;
+  const layers = scan.config.useGitignore ? await loadParentGitignores(abs) : [];
+  await walk(abs, abs, layers, scan);
+}
+
+async function collectExplicitFile(abs, rootCount, scan) {
+  if (rootCount > 1 && await explicitFileIgnored(abs, scan)) return;
+  scan.files.push(abs);
 }
 
 async function rootInfo(abs, root) {
@@ -40,113 +49,76 @@ async function rootInfo(abs, root) {
   }
 }
 
-async function walk(dir, root, config, base, layers, files, skipped, seen) {
-  let entries;
+async function walk(dir, root, layers, scan) {
+  const entries = await readEntries(dir, scan);
+  if (!entries) return;
+  for (const entry of entries) await visit(entry, dir, root, layers, scan);
+}
+
+async function readEntries(dir, scan) {
   try {
-    entries = await readdir(dir, { withFileTypes: true });
+    return await readdir(dir, { withFileTypes: true });
   } catch (error) {
-    skipped.push({ file: dir, reason: error.message });
-    return;
-  }
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isSymbolicLink()) continue;
-    if (entry.isDirectory()) {
-      if (shouldSkipDir(entry.name, config)) continue;
-      if (pathIgnored(full, root, true, base, layers)) continue;
-      if (!(await markSeen(full, seen))) continue;
-      const nextLayers = layers.slice();
-      await addGitignore(full, nextLayers);
-      await walk(full, root, config, base, nextLayers, files, skipped, seen);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    considerFile(full, root, config, base, layers, files);
+    scan.skipped.push({ file: dir, reason: error.message });
+    return null;
   }
 }
 
-function considerFile(full, root, config, base, layers, files) {
-  if (!hasExtension(path.basename(full), config.extensions)) return;
-  if (pathIgnored(full, root, false, base, layers)) return;
-  files.push(full);
+async function visit(entry, dir, root, layers, scan) {
+  if (entry.isSymbolicLink()) return;
+  const full = path.join(dir, entry.name);
+  if (entry.isDirectory()) return visitDirectory(full, entry.name, root, layers, scan);
+  if (entry.isFile()) considerFile(full, root, layers, scan);
+}
+
+async function visitDirectory(full, name, root, layers, scan) {
+  if (shouldSkipDir(name, scan.config) || ignoredPath(full, root, true, scan.base, layers)) return;
+  if (!(await markSeen(full, scan.seen))) return;
+  const nextLayers = layers.slice();
+  await addGitignore(full, nextLayers);
+  await walk(full, root, nextLayers, scan);
+}
+
+function considerFile(full, root, layers, scan) {
+  if (!hasExtension(path.basename(full), scan.config.extensions)) return;
+  if (ignoredPath(full, root, false, scan.base, layers)) return;
+  scan.files.push(full);
 }
 
 function shouldSkipDir(name, config) {
-  if (HARD_SKIP.has(name)) return true;
-  return config.skipDirs.includes(name);
+  return HARD_SKIP.has(name) || config.skipDirs.includes(name);
 }
 
-function pathIgnored(abs, root, isDir, base, layers) {
-  const rel = toPosix(path.relative(root, abs));
-  if (rel && base.ignores(isDir ? `${rel}/` : rel)) return true;
-  return ignoredByLayers(abs, isDir, layers);
-}
-
-async function explicitFileIgnored(abs, config, base) {
-  const layers = config.useGitignore ? await loadParentGitignores(path.dirname(abs)) : [];
-  const name = path.basename(abs);
-  if (!hasExtension(name, config.extensions) && !config.extensions.some((ext) => name.toLowerCase().endsWith(ext.toLowerCase()))) {
-    return false;
-  }
-  return pathIgnored(abs, path.dirname(abs), false, base, layers);
-}
-
-async function loadParentGitignores(startDir) {
-  const layers = [];
-  const dirs = [];
-  let dir = startDir;
-  for (let i = 0; i < 16; i++) {
-    dirs.push(dir);
-    if (existsSync(path.join(dir, ".git"))) break;
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  dirs.reverse();
-  for (const item of dirs) await addGitignore(item, layers);
-  return layers;
-}
-
-async function addGitignore(dir, layers) {
-  if (layers.some((layer) => layer.dir === dir)) return;
-  try {
-    const file = path.join(dir, ".gitignore");
-    if (!(await lstat(file)).isFile()) return;
-    const text = await readFile(file, "utf8");
-    layers.push({ dir, matcher: ignore({ ignorecase: false }).add(text) });
-  } catch {
-    // no gitignore here
-  }
-}
-
-function ignoredByLayers(abs, isDir, layers) {
-  let matched = null;
-  for (const layer of layers) {
-    const rel = toPosix(path.relative(layer.dir, abs));
-    if (!rel || rel.startsWith("..")) continue;
-    const result = layer.matcher.test(isDir ? `${rel}/` : rel);
-    if (result.ignored || result.unignored) matched = result;
-  }
-  return Boolean(matched?.ignored);
-}
-
-function hasExtension(name, extensions) {
-  const lower = name.toLowerCase();
-  if (lower.endsWith(".d.ts") && !extensions.some((ext) => ext.toLowerCase() === ".d.ts")) return false;
-  return extensions.some((ext) => lower.endsWith(ext.toLowerCase()));
-}
-
-function toPosix(value) {
-  return value.split(path.sep).join("/");
-}
-
-function unique(items) {
-  return [...new Set(items)];
+async function explicitFileIgnored(abs, scan) {
+  const layers = scan.config.useGitignore ? await loadParentGitignores(path.dirname(abs)) : [];
+  if (!matchesExplicitExtension(path.basename(abs), scan.config.extensions)) return false;
+  return ignoredPath(abs, path.dirname(abs), false, scan.base, layers);
 }
 
 export function normalizePaths(paths) {
   if (paths == null) return ["."];
   return Array.isArray(paths) ? paths : [paths];
+}
+
+// `.d.ts` matches a configured `.ts` suffix, but directory walks still skip it
+// unless `.d.ts` itself is configured. Explicit multi-path scans use the wider check.
+function hasExtension(name, extensions) {
+  const lower = name.toLowerCase();
+  if (isSkippedDeclaration(lower, extensions)) return false;
+  return matchesSuffix(lower, extensions);
+}
+
+function matchesExplicitExtension(name, extensions) {
+  const lower = name.toLowerCase();
+  return hasExtension(name, extensions) || matchesSuffix(lower, extensions);
+}
+
+function isSkippedDeclaration(lower, extensions) {
+  return lower.endsWith(".d.ts") && !extensions.some((ext) => ext.toLowerCase() === ".d.ts");
+}
+
+function matchesSuffix(lower, extensions) {
+  return extensions.some((ext) => lower.endsWith(ext.toLowerCase()));
 }
 
 async function markSeen(target, seen) {

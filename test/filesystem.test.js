@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { main } from "../src/cli.js";
-import { defaults, findConfigFile, resolveConfig } from "../src/config.js";
-import { collectFiles } from "../src/scan.js";
+import { main } from "../src/cli/index.js";
+import { defaults, findConfigFile, resolveConfig } from "../src/config/index.js";
+import { collectFiles } from "../src/scan/index.js";
 
 async function workspace(t) {
   const root = await mkdtemp(path.join(tmpdir(), "rcx-fs-"));
@@ -47,6 +47,28 @@ test("--init creates discoverable JSON and executable configs are never loaded",
   const json = path.join(cwd, "react-complexity.config.json");
   assert.ok(JSON.parse(await readFile(json, "utf8")).weights);
   assert.equal((await resolveConfig({ cwd })).configPath, json);
+});
+
+test("declaration files are skipped in directory walks but explicit files stay included", async (t) => {
+  const cwd = await workspace(t);
+  const src = path.join(cwd, "src");
+  await mkdir(src);
+  await mkdir(path.join(cwd, ".git"));
+  await writeFile(path.join(cwd, ".gitignore"), "Skip.jsx\n");
+  await writeFile(path.join(src, "types.d.ts"), "export type X = 1;\n");
+  await writeFile(path.join(src, "App.tsx"), "export const App = () => <div/>;\n");
+  const keep = path.join(cwd, "Keep.jsx");
+  const skip = path.join(cwd, "Skip.jsx");
+  const notes = path.join(cwd, "notes.md");
+  await writeFile(keep, "export const Keep = () => <b/>;\n");
+  await writeFile(skip, "export const Skip = () => <b/>;\n");
+  await writeFile(notes, "notes\n");
+  const config = { ...defaults(), cwd, useGitignore: false };
+  assert.deepEqual((await collectFiles([src], config)).files, [path.join(src, "App.tsx")]);
+  assert.deepEqual((await collectFiles([path.join(src, "types.d.ts")], config)).files, [path.join(src, "types.d.ts")]);
+  const ignoring = { ...config, useGitignore: true };
+  assert.deepEqual((await collectFiles([skip], ignoring)).files, [skip]);
+  assert.deepEqual((await collectFiles([keep, skip, notes], ignoring)).files, [keep, notes]);
 });
 
 test("--init preserves existing content unless forced", async (t) => {

@@ -1,7 +1,7 @@
-import { analyzePaths, rankResults, failures } from "../scan.js";
-import { baselineReport } from "../baseline.js";
-import { formatReport, formatExplanation, relativeName } from "../format.js";
-import { exploreReport } from "../interactive.js";
+import { analyzePaths, rankResults, failures } from "../scan/index.js";
+import { baselineReport } from "../baseline/index.js";
+import { formatReport, formatExplanation, relativeName } from "../report/format/index.js";
+import { exploreReport } from "../report/interactive/index.js";
 
 export async function buildReport(paths, config, parsed, oneFile, stderr) {
   const explain = parsed.explain || (oneFile && config.by !== "function" && !parsed.format && config.format === "table");

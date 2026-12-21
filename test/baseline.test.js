@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createBaseline, compareBaseline, readBaseline, writeBaseline } from "../src/baseline.js";
-import { defaults } from "../src/config.js";
-import { main, parseArgv } from "../src/cli.js";
+import { createBaseline, compareBaseline, readBaseline, writeBaseline } from "../src/baseline/index.js";
+import { defaults } from "../src/config/index.js";
+import { main, parseArgv } from "../src/cli/index.js";
 import { analyze } from "../src/index.js";
-import { formatReport } from "../src/format.js";
+import { formatReport } from "../src/report/format/index.js";
 
 function config(extra = {}) {
   return { ...defaults(), cwd: process.cwd(), ...extra };

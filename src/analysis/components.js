@@ -1,7 +1,21 @@
-import { isFunctionNode, containsJSX, unwrapExpression, calleeName } from "../complexity.js";
-import { DEFAULT_REACT_PACKAGES } from "../schema.js";
+import { isFunctionNode, containsJSX, unwrapExpression, calleeName, isReactPackage } from "./measure/index.js";
+import { DEFAULT_REACT_PACKAGES } from "../model/index.js";
 
 const WRAPPERS = new Set(["memo", "forwardRef", "lazy", "observer", "connect"]);
+const CLASS_BASES = new Set(["Component", "PureComponent"]);
+const COLLECTORS = {
+  ExportNamedDeclaration(stmt, found) {
+    if (stmt.declaration) collectStatement(stmt.declaration, found);
+  },
+  ExportDefaultDeclaration(stmt, found) {
+    addComponent(stmt.declaration, "default", found);
+  },
+  FunctionDeclaration: addDeclared,
+  ClassDeclaration: addDeclared,
+  VariableDeclaration(stmt, found) {
+    for (const declarator of stmt.declarations) addComponent(declarator.init, declaratorName(declarator), found);
+  },
+};
 
 export function findComponents(ast) {
   const found = [];
@@ -11,24 +25,15 @@ export function findComponents(ast) {
 
 function collectStatement(stmt, found) {
   if (!stmt) return;
-  if (stmt.type === "ExportNamedDeclaration") {
-    if (stmt.declaration) collectStatement(stmt.declaration, found);
-    return;
-  }
-  if (stmt.type === "ExportDefaultDeclaration") {
-    addComponent(stmt.declaration, "default", found);
-    return;
-  }
-  if (stmt.type === "FunctionDeclaration" || stmt.type === "ClassDeclaration") {
-    addComponent(stmt, stmt.id?.name || "default", found);
-    return;
-  }
-  if (stmt.type === "VariableDeclaration") {
-    for (const declarator of stmt.declarations) {
-      const name = declarator.id?.type === "Identifier" ? declarator.id.name : "anonymous";
-      addComponent(declarator.init, name, found);
-    }
-  }
+  COLLECTORS[stmt.type]?.(stmt, found);
+}
+
+function addDeclared(stmt, found) {
+  addComponent(stmt, stmt.id?.name || "default", found);
+}
+
+function declaratorName(declarator) {
+  return declarator.id?.type === "Identifier" ? declarator.id.name : "anonymous";
 }
 
 function addComponent(node, fallbackName, found) {
@@ -37,11 +42,7 @@ function addComponent(node, fallbackName, found) {
     if (isClassComponent(node)) found.push({ name: pickName(node, fallbackName), node });
     return;
   }
-  if (isFunctionNode(node)) {
-    if (containsJSX(node, true)) found.push({ name: pickName(node, fallbackName), node });
-    return;
-  }
-  const fn = unwrapComponentInit(node);
+  const fn = isFunctionNode(node) ? node : unwrapComponentInit(node);
   if (fn && containsJSX(fn, true)) found.push({ name: pickName(fn, fallbackName), node: fn });
 }
 
@@ -52,17 +53,19 @@ function pickName(node, fallback) {
 
 function unwrapComponentInit(node) {
   let current = unwrapExpression(node);
-  while (current && (current.type === "CallExpression" || current.type === "OptionalCallExpression")) {
-    const name = wrapperName(current.callee);
-    if (!name || !WRAPPERS.has(name)) break;
-    current = unwrapExpression(current.arguments?.[0]);
-  }
+  while (current && isWrapperCall(current)) current = unwrapExpression(current.arguments?.[0]);
   return isFunctionNode(current) ? current : null;
 }
 
+function isWrapperCall(node) {
+  return (node.type === "CallExpression" || node.type === "OptionalCallExpression") && WRAPPERS.has(wrapperName(node.callee));
+}
+
 function wrapperName(callee) {
-  const direct = calleeName(callee);
-  if (direct) return direct;
+  return calleeName(callee) || nestedWrapperName(callee);
+}
+
+function nestedWrapperName(callee) {
   if (!callee) return null;
   if (callee.type === "CallExpression" || callee.type === "OptionalCallExpression") return calleeName(callee.callee);
   if (callee.type === "SequenceExpression") return calleeName(callee.expressions?.at(-1));
@@ -70,24 +73,20 @@ function wrapperName(callee) {
 }
 
 function isClassComponent(node) {
-  const superName = calleeName(node.superClass);
-  if (superName === "Component" || superName === "PureComponent") return true;
-  const body = node.body?.body || [];
-  return body.some(
-    (member) =>
-      (member.type === "ClassMethod" || member.type === "ClassPrivateMethod") &&
-      member.key?.name === "render" &&
-      containsJSX(member),
-  );
+  if (CLASS_BASES.has(calleeName(node.superClass))) return true;
+  return (node.body?.body || []).some((member) => isRenderMethod(member) && containsJSX(member));
+}
+
+function isRenderMethod(member) {
+  return (member.type === "ClassMethod" || member.type === "ClassPrivateMethod") && member.key?.name === "render";
 }
 
 export function isReact(ast, metrics, options) {
   if (metrics.jsxElements > 0 || metrics.hooks > 0 || metrics.components > 0) return true;
   const packages = options.reactPackages || DEFAULT_REACT_PACKAGES;
-  for (const stmt of ast.program?.body || []) {
-    if (stmt.type !== "ImportDeclaration") continue;
-    const source = String(stmt.source.value);
-    if (packages.some((name) => source === name || source.startsWith(`${name}/`))) return true;
-  }
-  return false;
+  return (ast.program?.body || []).some((stmt) => isReactImport(stmt, packages));
+}
+
+function isReactImport(stmt, packages) {
+  return stmt.type === "ImportDeclaration" && isReactPackage(String(stmt.source.value), packages);
 }

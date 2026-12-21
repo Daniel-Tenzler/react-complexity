@@ -1,14 +1,14 @@
-import { parseSource } from "./analysis/parser.js";
-import { resultFrom, buildNotes, componentShareFindings, sharedComponentNote } from "./analysis/results.js";
-import { emptyMetrics } from "./schema.js";
-import { measure } from "./complexity.js";
-import { analysisOptions, sourceInfo, recordSource, recordSizeSources, sourceFindings, sourceMetrics } from "./analysis/sources.js";
-import { findComponents, isReact } from "./analysis/components.js";
-import { functionCollector } from "./analysis/functions.js";
-import { moduleRemainder } from "./analysis/module.js";
-export { findComponents } from "./analysis/components.js";
-export { parseSource } from "./analysis/parser.js";
-export { countSloc } from "./analysis/sources.js";
+import { parseSource } from "./parser.js";
+import { resultFrom, buildNotes, componentShareFindings, sharedComponentNote } from "./results.js";
+import { emptyMetrics } from "../model/index.js";
+import { measure } from "./measure/index.js";
+import { analysisOptions, sourceInfo, recordSource, recordSizeSources, sourceFindings, sourceMetrics } from "./sources.js";
+import { findComponents, isReact } from "./components.js";
+import { functionCollector } from "./functions.js";
+import { moduleRemainder } from "./module.js";
+export { findComponents } from "./components.js";
+export { parseSource } from "./parser.js";
+export { countSloc } from "./sources.js";
 
 export function analyzeSource(code, filename = "input.jsx", options = {}) {
   return analyzeParsed(prepareSource(code, filename, options), filename, options);

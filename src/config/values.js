@@ -1,4 +1,4 @@
-import { METRIC_KEYS, METRICS, suggestMetric } from "../schema.js";
+import { METRIC_KEYS, METRICS, suggestMetric } from "../model/index.js";
 
 export function clean(override) {
   const next = {};

@@ -1,6 +1,6 @@
-import { rankResults } from "../scan.js";
-import { normalizeSort } from "../schema.js";
-import { formatExplanation, formatPrecise, relativeName } from "../format.js";
+import { rankResults } from "../../scan/index.js";
+import { normalizeSort } from "../../model/index.js";
+import { formatExplanation, formatPrecise, relativeName } from "../format/index.js";
 import { DETAIL_HELP } from "./detail.js";
 
 const PAGE_SIZE = 10;

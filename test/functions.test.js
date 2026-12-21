@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeFunctions } from "../src/index.js";
-import { defaults } from "../src/config.js";
+import { defaults } from "../src/config/index.js";
 
 const functions = source => analyzeFunctions(source, "example.tsx", defaults());
 

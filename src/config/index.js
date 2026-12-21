@@ -1,11 +1,11 @@
-import { DEFAULT_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_REACT_PACKAGES, DEFAULT_WEIGHTS, DEFAULT_BASELINES, DEFAULT_COLUMNS, DEFAULT_NOTE_THRESHOLDS, normalizeSort, COLUMN_LABELS, METRIC_KEYS, suggestMetric, ALWAYS_IGNORE, TEST_IGNORE, STORY_IGNORE } from "./schema.js";
+import { DEFAULT_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_REACT_PACKAGES, DEFAULT_WEIGHTS, DEFAULT_BASELINES, DEFAULT_COLUMNS, DEFAULT_NOTE_THRESHOLDS, normalizeSort, COLUMN_LABELS, METRIC_KEYS, suggestMetric, ALWAYS_IGNORE, TEST_IGNORE, STORY_IGNORE } from "../model/index.js";
 import path from "node:path";
-import { findConfigFile, loadConfigFile, assertKnownConfig } from "./config/files.js";
-import { applyCli } from "./config/overrides.js";
-import { validateNumbers, clean, zeroWeights, normalizeMetricMap, normalizeFailOn, normalizeExtensions, asArray } from "./config/values.js";
-export { findConfigFile, loadConfigFile, CONFIG_FILES, assertJsonConfigPath } from "./config/files.js";
-export { applyCli } from "./config/overrides.js";
-export { normalizeMetricMap, normalizeExtensions, parseAssignments } from "./config/values.js";
+import { findConfigFile, loadConfigFile, assertKnownConfig } from "./files.js";
+import { applyCli } from "./overrides.js";
+import { validateNumbers, clean, zeroWeights, normalizeMetricMap, normalizeFailOn, normalizeExtensions, asArray } from "./values.js";
+export { findConfigFile, loadConfigFile, CONFIG_FILES, assertJsonConfigPath } from "./files.js";
+export { applyCli } from "./overrides.js";
+export { normalizeMetricMap, normalizeExtensions, parseAssignments } from "./values.js";
 
 const DEFAULT_THRESHOLDS = { medium: 40, high: 80 };
 

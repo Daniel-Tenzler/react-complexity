@@ -1,4 +1,4 @@
-import { METRIC_KEYS, METRICS } from "../schema.js";
+import { METRIC_KEYS, METRICS } from "../../model/index.js";
 
 export function helpText() {
   const metricLines = METRIC_KEYS.map((key) => {

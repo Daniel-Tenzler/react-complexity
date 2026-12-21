@@ -1,12 +1,12 @@
-import { analyzeComponents, analyzeFunctions, analyzeSource } from "./analyze.js";
-import { resolveConfig } from "./config.js";
-import { analyzePaths, failures, rankResults } from "./scan.js";
-import { METRICS, METRIC_KEYS, DEFAULT_WEIGHTS, DEFAULT_BASELINES } from "./schema.js";
-import { baselineReport } from "./baseline.js";
+import { analyzeComponents, analyzeFunctions, analyzeSource } from "./analysis/index.js";
+import { resolveConfig } from "./config/index.js";
+import { analyzePaths, failures, rankResults } from "./scan/index.js";
+import { METRICS, METRIC_KEYS, DEFAULT_WEIGHTS, DEFAULT_BASELINES } from "./model/index.js";
+import { baselineReport } from "./baseline/index.js";
 
 export { analyzeSource, analyzeComponents, analyzeFunctions, resolveConfig, analyzePaths, rankResults, failures };
 export { METRICS, METRIC_KEYS, DEFAULT_WEIGHTS, DEFAULT_BASELINES };
-export { createBaseline, compareBaseline, readBaseline, writeBaseline, BASELINE_VERSION } from "./baseline.js";
+export { createBaseline, compareBaseline, readBaseline, writeBaseline, BASELINE_VERSION } from "./baseline/index.js";
 
 export async function analyze(paths, options = {}) {
   const list = paths == null ? ["."] : Array.isArray(paths) ? paths : [paths];

@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { analyzeSource } from "../src/analyze.js";
-import { resolveConfig } from "../src/config.js";
-import { main, parseArgv } from "../src/cli.js";
-import { analyzePaths } from "../src/scan.js";
-import { DEFAULT_WEIGHTS } from "../src/schema.js";
+import { analyzeSource } from "../src/analysis/index.js";
+import { resolveConfig } from "../src/config/index.js";
+import { main, parseArgv } from "../src/cli/index.js";
+import { analyzePaths } from "../src/scan/index.js";
+import { DEFAULT_WEIGHTS } from "../src/model/index.js";
 
 const opts = {
   weights: DEFAULT_WEIGHTS,
@@ -278,7 +278,7 @@ test("comment-only lines are excluded from sloc", () => {
 });
 
 test("component mode keeps parent-relative imports on the module row", async () => {
-  const { analyzeComponents } = await import("../src/analyze.js");
+  const { analyzeComponents } = await import("../src/analysis/index.js");
   const units = analyzeComponents(
     `import { A } from "../../a";\nexport function App() { return <i/>; }\n`,
     "App.jsx",
@@ -291,7 +291,7 @@ test("component mode keeps parent-relative imports on the module row", async () 
 });
 
 test("component rows name sibling components without charging them", async () => {
-  const { analyzeComponents } = await import("../src/analyze.js");
+  const { analyzeComponents } = await import("../src/analysis/index.js");
   const units = analyzeComponents(
     "export function Button() { return <button/>; }\nexport function Icon() { return <i/>; }\n",
     "Mix.jsx",
@@ -305,7 +305,7 @@ test("component rows name sibling components without charging them", async () =>
 });
 
 test("component mode keeps module-level complexity", async () => {
-  const { analyzeComponents } = await import("../src/analyze.js");
+  const { analyzeComponents } = await import("../src/analysis/index.js");
   const units = analyzeComponents(
     `function heavy(x) { if (x && y) return x; }\nexport function Tiny() { return <i/>; }\n`,
     "Mix.jsx",

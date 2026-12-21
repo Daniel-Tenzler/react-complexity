@@ -3,10 +3,10 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { analyzeSource, analyzeComponents } from "../src/analyze.js";
-import { defaults } from "../src/config.js";
-import { main } from "../src/cli.js";
-import { formatExplanation, formatReport } from "../src/format.js";
+import { analyzeSource, analyzeComponents } from "../src/analysis/index.js";
+import { defaults } from "../src/config/index.js";
+import { main } from "../src/cli/index.js";
+import { formatExplanation, formatReport } from "../src/report/format/index.js";
 
 const options = defaults();
 const analyze = (code, extra = {}) => analyzeSource(code, "App.tsx", { ...options, ...extra });

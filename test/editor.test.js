@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import test from "node:test";
-import { editorLaunch, openInEditor, splitEditorCommand } from "../src/editor.js";
+import { editorLaunch, openInEditor, splitEditorCommand } from "../src/report/editor/index.js";
 
 test("editor commands preserve quoted paths and literal Windows backslashes", () => {
   assert.deepEqual(splitEditorCommand('"C:\\Program Files\\Microsoft VS Code\\Code.exe" --wait'), ["C:\\Program Files\\Microsoft VS Code\\Code.exe", "--wait"]);
@@ -51,6 +51,22 @@ test("Windows code shims resolve to a real executable without a command shell", 
   assert.equal(editorLaunch("App.jsx", {}, { ...options, editor: `"${executable}"` }).command, executable);
   assert.throws(() => editorLaunch("App.jsx", {}, { ...options, exists: () => false, editor: "code" }), /Cannot locate Code.exe/);
   assert.throws(() => editorLaunch("App.jsx", {}, { editor: "vim.cmd" }), /Batch editor commands/);
+});
+
+test("Windows GUI editors resolve install-specific executables", () => {
+  const insiders = "C:\\Users\\User\\AppData\\Local\\Programs\\Microsoft VS Code Insiders\\Code - Insiders.exe";
+  const cursor = "C:\\Program Files\\cursor\\Cursor.exe";
+  const quoted = "C:\\Apps\\VS Code\\bin\\Code.exe";
+  const exists = (file) => file === insiders || file === cursor || file === quoted;
+  assert.equal(editorLaunch("App.jsx", {}, {
+    editor: "code-insiders", platform: "win32", env: { LOCALAPPDATA: "C:\\Users\\User\\AppData\\Local" }, exists,
+  }).command, insiders);
+  assert.equal(editorLaunch("App.jsx", {}, {
+    editor: "cursor", platform: "win32", env: { ProgramFiles: "C:\\Program Files" }, exists,
+  }).command, cursor);
+  assert.equal(editorLaunch("App.jsx", {}, {
+    editor: "code", platform: "win32", env: { PATH: "\"C:\\Apps\\VS Code\\bin\"" }, exists,
+  }).command, quoted);
 });
 
 test("Windows per-user Cursor installation is detected", () => {

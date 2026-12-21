@@ -1,4 +1,4 @@
-import { parseAssignments } from "../config.js";
+import { parseAssignments } from "../config/index.js";
 import path from "node:path";
 import { lstatSync } from "node:fs";
 

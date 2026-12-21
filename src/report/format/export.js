@@ -1,5 +1,5 @@
 import { formatNumber, relativeName, outputColumns, rowValues, csvEscape, mdEscape } from "./values.js";
-import { COLUMN_LABELS } from "../schema.js";
+import { COLUMN_LABELS } from "../../model/index.js";
 
 export function formatList(report, config) {
   return report.shown

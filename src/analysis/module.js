@@ -1,5 +1,5 @@
 import { analysisOptions, sourceFindings, sourceMetrics } from "./sources.js";
-import { measure } from "../complexity.js";
+import { measure } from "./measure/index.js";
 import { buildNotes, resultFrom } from "./results.js";
 
 export function moduleRemainder(ast, units, fileResult, componentResults, source, options) {

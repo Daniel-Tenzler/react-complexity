@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
-import { showList, handleList } from "./interactive/rankings.js";
-import { handleDetail } from "./interactive/detail.js";
+import { showList, handleList } from "./rankings.js";
+import { handleDetail } from "./detail.js";
 
 function createPrompt(session) {
   const rl = createInterface({ input: session.input, output: session.output, terminal: true });

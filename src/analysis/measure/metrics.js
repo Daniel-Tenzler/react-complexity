@@ -1,4 +1,4 @@
-import { DEFAULT_NOTE_THRESHOLDS } from "../schema.js";
+import { DEFAULT_NOTE_THRESHOLDS } from "../../model/index.js";
 
 export function limit(state, metric) {
   return state.options.noteThresholds?.[metric] ?? DEFAULT_NOTE_THRESHOLDS[metric];

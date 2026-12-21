@@ -1,5 +1,5 @@
 import { relativeName, paint, formatNumber, scoreColor, formatPrecise } from "./values.js";
-import { METRICS } from "../schema.js";
+import { METRICS } from "../../model/index.js";
 
 export function formatExplanation(result, config) {
   const color = config.color;

@@ -1,11 +1,11 @@
-import { formatJson, formatCsv, formatMarkdown, formatList } from "./format/export.js";
-import { formatExplanation } from "./format/explain.js";
-import { formatPrecise, csvEscape, mdEscape, visibleLength, padEnd, tableColumns, rowValues, relativeName, padStart, paint, scoreColor } from "./format/values.js";
-import { COLUMN_LABELS, METRIC_KEYS, DEFAULT_WEIGHTS } from "./schema.js";
+import { formatJson, formatCsv, formatMarkdown, formatList } from "./export.js";
+import { formatExplanation } from "./explain.js";
+import { formatPrecise, csvEscape, mdEscape, visibleLength, padEnd, tableColumns, rowValues, relativeName, padStart, paint, scoreColor } from "./values.js";
+import { COLUMN_LABELS, METRIC_KEYS, DEFAULT_WEIGHTS } from "../../model/index.js";
 import path from "node:path";
-export { formatExplanation, metricSourceEntries } from "./format/explain.js";
-export { formatPrecise, relativeName, formatNumber } from "./format/values.js";
-export { helpText } from "./format/help.js";
+export { formatExplanation, metricSourceEntries } from "./explain.js";
+export { formatPrecise, relativeName, formatNumber } from "./values.js";
+export { helpText } from "./help.js";
 
 export function formatReport(report, config) {
   if (config.format === "json") return formatJson(report, config);

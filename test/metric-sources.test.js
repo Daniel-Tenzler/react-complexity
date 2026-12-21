@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { analyzeSource, analyzeComponents } from "../src/analyze.js";
-import { defaults } from "../src/config.js";
-import { formatExplanation, formatReport, metricSourceEntries } from "../src/format.js";
-import { exploreReport } from "../src/interactive.js";
-import { METRIC_KEYS } from "../src/schema.js";
+import { analyzeSource, analyzeComponents } from "../src/analysis/index.js";
+import { defaults } from "../src/config/index.js";
+import { formatExplanation, formatReport, metricSourceEntries } from "../src/report/format/index.js";
+import { exploreReport } from "../src/report/interactive/index.js";
+import { METRIC_KEYS } from "../src/model/index.js";
 
 const config = { ...defaults(), cwd: process.cwd(), color: false };
 const maximums = new Set(["maxCyclomatic", "jsxDepth", "jsxControlDepth", "maxNesting", "maxFunctionLength", "maxEffectiveLength", "maxProps"]);

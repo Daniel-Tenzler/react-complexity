@@ -1,6 +1,6 @@
-import { METRIC_KEYS } from "../schema.js";
+import { METRIC_KEYS } from "../../model/index.js";
 import path from "node:path";
-import { round } from "../score.js";
+import { round } from "../../model/score.js";
 
 export function tableColumns(config) {
   const columns = config.columns?.length ? [...config.columns] : ["rank", "score", "density", "file"];

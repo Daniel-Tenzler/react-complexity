@@ -1,5 +1,5 @@
-import { scoreMetrics } from "../score.js";
-import { DEFAULT_NOTE_THRESHOLDS } from "../schema.js";
+import { scoreMetrics } from "../model/score.js";
+import { DEFAULT_NOTE_THRESHOLDS } from "../model/index.js";
 
 export function resultFrom(filename, metrics, options, extra) {
   const scored = scoreMetrics(metrics, options.weights, options.baselines);

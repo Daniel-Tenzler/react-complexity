@@ -1,4 +1,4 @@
-import { calleeName } from "../complexity.js";
+import { calleeName } from "./measure/index.js";
 
 function methodOwner(node, ancestors) {
   if (node.type === "ClassMethod" || node.type === "ClassPrivateMethod" || ancestors.at(-2)?.type === "ClassProperty") {

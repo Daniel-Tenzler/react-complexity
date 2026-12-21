@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 import path from "node:path";
 import test from "node:test";
-import { analyzeSource, analyzeComponents } from "../src/analyze.js";
-import { defaults } from "../src/config.js";
-import { main, parseArgv } from "../src/cli.js";
-import { exploreReport } from "../src/interactive.js";
+import { analyzeSource, analyzeComponents } from "../src/analysis/index.js";
+import { defaults } from "../src/config/index.js";
+import { main, parseArgv } from "../src/cli/index.js";
+import { exploreReport } from "../src/report/interactive/index.js";
 
 const config = { ...defaults(), cwd: process.cwd(), color: false };
 function entry(name = "App", source = "export function App() { useEffect(() => {}); return <div/>; }") {

@@ -1,8 +1,8 @@
-import { normalizePaths, collectFiles } from "./scan/files.js";
+import { normalizePaths, collectFiles } from "./files.js";
 import { lstat, readFile } from "node:fs/promises";
-import { analyzeFunctions, analyzeComponents, analyzeSource } from "./analyze.js";
-export { collectFiles } from "./scan/files.js";
-export { rankResults, failures } from "./scan/ranking.js";
+import { analyzeFunctions, analyzeComponents, analyzeSource } from "../analysis/index.js";
+export { collectFiles } from "./files.js";
+export { rankResults, failures } from "./ranking.js";
 
 export async function analyzePaths(paths, config, onProgress) {
   const list = normalizePaths(paths);

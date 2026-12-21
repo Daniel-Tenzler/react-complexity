@@ -1,14 +1,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { assertJsonConfigPath, renderConfigJson, resolveConfig } from "./config.js";
-import { helpText } from "./format.js";
-import { parseArgv } from "./cli/arguments.js";
-import { toCli, displayRootFor, publicConfig, isFile } from "./cli/options.js";
-import { buildReport, presentReport } from "./cli/report.js";
+import { assertJsonConfigPath, renderConfigJson, resolveConfig } from "../config/index.js";
+import { helpText } from "../report/format/index.js";
+import { parseArgv } from "./arguments.js";
+import { toCli, displayRootFor, publicConfig, isFile } from "./options.js";
+import { buildReport, presentReport } from "./report.js";
 
 export { parseArgv };
 
-const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 
 export async function main(argv = process.argv.slice(2), io = {}) {
   const stdout = io.stdout || process.stdout;
